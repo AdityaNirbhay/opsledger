@@ -2,6 +2,12 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes_qa import router as qa_router
+from app.api.routes_auth import router as auth_router
+from app.db.database import Base, engine
+from app.db import models  # noqa: F401 — registers models with Base
+
+# Create tables on startup
+Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="OpsLedger AI")
 
@@ -13,6 +19,7 @@ app.add_middleware(
 )
 
 app.include_router(qa_router)
+app.include_router(auth_router)
 
 
 @app.get("/api/hello")

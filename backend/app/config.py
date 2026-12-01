@@ -14,5 +14,12 @@ class Settings(BaseSettings):
     output_cost_per_1m: float = 0.60
     llm_timeout: float = 60.0
 
+    # PostgreSQL
+    database_url: str = "postgresql+psycopg2://opsledger_user:opsledger123@localhost:5432/opsledger"
+
+    # JWT
+    jwt_secret:       str = "change-this-secret-in-production"
+    jwt_expire_hours: int = 24
+
 
 settings = Settings()
