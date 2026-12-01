@@ -1,3 +1,5 @@
+import { T } from '../theme'
+
 export default function TelemetryBar({ data }) {
   if (!data) return null
 
@@ -7,27 +9,28 @@ export default function TelemetryBar({ data }) {
     <div style={{
       display: 'flex',
       flexWrap: 'wrap',
-      gap: '1.25rem',
-      fontSize: '0.78rem',
-      color: '#6c757d',
-      background: '#f1f3f5',
-      border: '1px solid #dee2e6',
-      borderRadius: '4px',
-      padding: '0.5rem 1rem',
+      gap: '0.25rem 1.5rem',
+      padding: '0.6rem 0.25rem',
+      fontSize: '0.75rem',
+      color: T.textMuted,
+      borderTop: `1px solid ${T.borderSubtle}`,
     }}>
       <Metric label="TTFT" value={`${ttft_ms} ms`} />
       <Metric label="Total" value={`${total_ms} ms`} />
-      <Metric label="Input tokens" value={input_tokens.toLocaleString()} />
-      <Metric label="Output tokens" value={output_tokens.toLocaleString()} />
-      <Metric label="Est. cost" value={`$${cost_usd}`} />
+      <Metric label="Input" value={`${input_tokens.toLocaleString()} tok`} />
+      <Metric label="Output" value={`${output_tokens.toLocaleString()} tok`} />
+      <Metric label="Cost" value={`$${cost_usd}`} highlight />
     </div>
   )
 }
 
-function Metric({ label, value }) {
+function Metric({ label, value, highlight }) {
   return (
     <span>
-      {label}: <strong style={{ color: '#343a40' }}>{value}</strong>
+      <span style={{ color: '#5C5955' }}>{label} </span>
+      <span style={{ color: highlight ? T.accent : T.textSecondary, fontVariantNumeric: 'tabular-nums' }}>
+        {value}
+      </span>
     </span>
   )
 }

@@ -1,21 +1,24 @@
-export default function StreamOutput({ text }) {
+import { T } from '../theme'
+
+export default function StreamOutput({ text, isStreaming }) {
   if (!text) return null
 
   return (
     <div style={{
-      background: '#f8f9fa',
-      border: '1px solid #dee2e6',
-      borderRadius: '6px',
-      padding: '1rem 1.25rem',
-      whiteSpace: 'pre-wrap',
-      fontFamily: 'Georgia, serif',
+      background: T.surface,
+      border: `1px solid ${T.border}`,
+      borderRadius: '12px',
+      padding: '1.25rem 1.5rem',
+      lineHeight: '1.75',
       fontSize: '0.95rem',
-      lineHeight: '1.6',
-      minHeight: '80px',
-      marginBottom: '0.75rem',
-      color: '#212529',
+      color: T.text,
+      whiteSpace: 'pre-wrap',
+      wordBreak: 'break-word',
+      maxHeight: '420px',
+      overflowY: 'auto',
     }}>
       {text}
+      {isStreaming && <span className="cursor-blink" />}
     </div>
   )
 }
