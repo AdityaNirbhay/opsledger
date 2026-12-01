@@ -22,6 +22,7 @@ class AsyncLLMClient:
         return await self.client.chat.completions.create(
             model=settings.azure_openai_deployment,
             messages=[{"role": "system", "content": system_prompt}] + messages,
+            max_completion_tokens=2048,
             stream=True,
             stream_options={"include_usage": True},
         )
