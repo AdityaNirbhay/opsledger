@@ -1,19 +1,18 @@
+import asyncio
 import json
 import time
 from pathlib import Path
 from typing import AsyncGenerator
 
-import anthropic
+from openai import RateLimitError, BadRequestError, APIStatusError
 from fastapi import Request
 
-from app.config import settings
 from app.services.llm_client import llm_client
 
 SOPS_DIR = Path(__file__).parent.parent.parent / "data" / "sops"
 
 
 def _load_sops() -> str:
-    """Read all markdown files from the sops directory and concatenate them."""
     parts = []
     for path in sorted(SOPS_DIR.glob("*.md")):
         parts.append(f"### FILE: {path.name}\n\n{path.read_text(encoding='utf-8')}")
@@ -42,6 +41,14 @@ def _sse(event: str, data) -> str:
     return f"event: {event}\ndata: {payload}\n\n"
 
 
+def _is_transient(exc: Exception) -> bool:
+    if isinstance(exc, RateLimitError):
+        return True
+    if isinstance(exc, APIStatusError) and exc.status_code in {500, 503}:
+        return True
+    return False
+
+
 async def stream_sop_answer(query: str, request: Request) -> AsyncGenerator[str, None]:
     yield _sse("status", {"step": "Loading SOPs..."})
 
@@ -55,7 +62,6 @@ async def stream_sop_answer(query: str, request: Request) -> AsyncGenerator[str,
 
     yield _sse("status", {"step": "Connecting to AI..."})
 
-    retryable = (anthropic.RateLimitError, anthropic.InternalServerError)
     delays = [1, 2, 4]
     start_ms = time.monotonic() * 1000
     ttft_ms: float | None = None
@@ -64,54 +70,59 @@ async def stream_sop_answer(query: str, request: Request) -> AsyncGenerator[str,
         if attempt > 0:
             wait = delays[attempt - 1]
             yield _sse("status", {"step": f"Retrying in {wait}s (attempt {attempt + 1})..."})
-            await __import__("asyncio").sleep(wait)
+            await asyncio.sleep(wait)
 
         try:
-            async with llm_client.stream(
-                model=settings.model,
-                max_tokens=2048,
-                system=system_prompt,
+            stream = await llm_client.stream(
                 messages=[{"role": "user", "content": query}],
-            ) as stream:
-                yield _sse("status", {"step": "Streaming..."})
+                system_prompt=system_prompt,
+            )
 
-                async for token in stream.text_stream:
-                    if await request.is_disconnected():
-                        yield _sse("done", "[DONE]")
-                        return
+            yield _sse("status", {"step": "Streaming..."})
 
-                    if ttft_ms is None:
-                        ttft_ms = time.monotonic() * 1000 - start_ms
+            input_tokens = 0
+            output_tokens = 0
 
-                    yield _sse("token", {"text": token})
+            async for chunk in stream:
+                if await request.is_disconnected():
+                    yield _sse("done", "[DONE]")
+                    return
 
-                msg = await stream.get_final_message()
-                total_ms = time.monotonic() * 1000 - start_ms
-                cost = llm_client.calculate_cost(
-                    settings.model,
-                    msg.usage.input_tokens,
-                    msg.usage.output_tokens,
-                )
-                yield _sse("telemetry", {
-                    "ttft_ms": round(ttft_ms or 0),
-                    "total_ms": round(total_ms),
-                    "input_tokens": msg.usage.input_tokens,
-                    "output_tokens": msg.usage.output_tokens,
-                    "cost_usd": round(cost, 6),
-                })
-                yield _sse("done", "[DONE]")
-                return  # success — exit retry loop
+                # Usage arrives in the final chunk when stream_options include_usage is set
+                if chunk.usage:
+                    input_tokens = chunk.usage.prompt_tokens or 0
+                    output_tokens = chunk.usage.completion_tokens or 0
 
-        except anthropic.BadRequestError as exc:
+                if not chunk.choices:
+                    continue
+
+                text = chunk.choices[0].delta.content
+                if not text:
+                    continue
+
+                if ttft_ms is None:
+                    ttft_ms = time.monotonic() * 1000 - start_ms
+
+                yield _sse("token", {"text": text})
+
+            total_ms = time.monotonic() * 1000 - start_ms
+            cost = llm_client.calculate_cost(input_tokens, output_tokens)
+            yield _sse("telemetry", {
+                "ttft_ms": round(ttft_ms or 0),
+                "total_ms": round(total_ms),
+                "input_tokens": input_tokens,
+                "output_tokens": output_tokens,
+                "cost_usd": round(cost, 6),
+            })
+            yield _sse("done", "[DONE]")
+            return  # success
+
+        except BadRequestError as exc:
             yield _sse("error", {"message": f"Bad request: {exc.message}"})
             return
 
-        except retryable as exc:
-            if attempt == len(delays):
-                yield _sse("error", {"message": f"LLM unavailable after retries: {exc}"})
-                return
-            # loop continues to next retry
-
         except Exception as exc:
-            yield _sse("error", {"message": f"Unexpected error: {exc}"})
+            if _is_transient(exc) and attempt < len(delays):
+                continue  # retry
+            yield _sse("error", {"message": f"LLM error: {exc}"})
             return
