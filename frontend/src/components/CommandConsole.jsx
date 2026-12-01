@@ -11,7 +11,7 @@ const PRESETS = [
   { label: 'Out-of-scope test', query: 'What is the company policy on cryptocurrency payments?' },
 ]
 
-export default function CommandConsole() {
+export default function CommandConsole({ token }) {
   const [query, setQuery]           = useState('')
   const [statusText, setStatusText] = useState('Idle')
   const [outputText, setOutputText] = useState('')
@@ -36,6 +36,7 @@ export default function CommandConsole() {
     try {
       await streamSOPAnswer({
         query,
+        token,
         signal: controller.signal,
         onStatus:    ({ step }) => setStatusText(step),
         onToken:     ({ text }) => setOutputText((prev) => prev + text),

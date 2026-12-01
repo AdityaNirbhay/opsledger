@@ -13,10 +13,13 @@
  * @param {function} opts.onError     - Called with { message: string } on errors
  * @param {function} opts.onDone      - Called when stream completes normally
  */
-export async function streamSOPAnswer({ query, signal, onStatus, onToken, onTelemetry, onError, onDone }) {
+export async function streamSOPAnswer({ query, token, signal, onStatus, onToken, onTelemetry, onError, onDone }) {
   const response = await fetch('/api/v1/qa/stream', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${token}`,
+    },
     body: JSON.stringify({ query }),
     signal,
   })
