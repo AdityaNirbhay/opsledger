@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import CommandConsole from './components/CommandConsole'
+import DocumentWorkbench from './pages/DocumentWorkbench'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
 import { T } from './theme'
@@ -7,8 +8,9 @@ import { T } from './theme'
 const STORAGE_KEY = 'opsledger_user'
 
 export default function App() {
-  const [page, setPage] = useState('login')   // 'login' | 'register' | 'app'
-  const [user, setUser] = useState(null)       // { name, email, access_token }
+  const [page, setPage] = useState('login')         // 'login' | 'register' | 'app'
+  const [user, setUser] = useState(null)             // { name, email, access_token }
+  const [activeView, setActiveView] = useState('console') // 'console' | 'workbench'
 
   // On first load, restore session from localStorage
   useEffect(() => {
@@ -64,6 +66,31 @@ export default function App() {
           <span style={{ fontWeight: 400, fontSize: '0.95rem', color: T.textMuted }}>AI</span>
         </div>
 
+        {/* Nav tabs */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+          {[
+            { key: 'console', label: 'Command Console' },
+            { key: 'workbench', label: 'Document Workbench' },
+          ].map(tab => (
+            <button
+              key={tab.key}
+              onClick={() => setActiveView(tab.key)}
+              style={{
+                background: activeView === tab.key ? `${T.accent}22` : 'transparent',
+                border: `1px solid ${activeView === tab.key ? T.accent : T.border}`,
+                borderRadius: '6px',
+                color: activeView === tab.key ? T.accent : T.textSecondary,
+                fontSize: '0.78rem',
+                fontWeight: activeView === tab.key ? 600 : 400,
+                padding: '0.3rem 0.85rem',
+                cursor: 'pointer',
+              }}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
         {/* User info + logout */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
           <span style={{ fontSize: '0.82rem', color: T.textSecondary }}>
@@ -88,7 +115,10 @@ export default function App() {
 
       {/* Main content */}
       <main style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-        <CommandConsole token={user?.access_token} />
+        {activeView === 'console'
+          ? <CommandConsole token={user?.access_token} />
+          : <DocumentWorkbench token={user?.access_token} />
+        }
       </main>
     </div>
   )
